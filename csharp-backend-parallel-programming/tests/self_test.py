@@ -11,13 +11,20 @@ def main() -> int:
         "Channel<T>",
         "ConcurrentDictionary",
         "TryUpdate",
+        "ReaderWriterLockSlim",
+        "Barrier",
+        "Partitioner",
+        "async void",
         "CancellationToken",
         "BackgroundService",
         "禁止",
     )
     missing = [item for item in required if item not in skill]
+    dotnet_samples = (root / "references" / "dotnet-parallel-samples.md").read_text(encoding="utf-8")
     if "Task.WhenAll" not in reference or "SemaphoreSlim" not in reference or "valueFactory" not in reference:
         missing.append("reference coverage")
+    if "LowestBreakIteration" not in dotnet_samples or "WithCancellation" not in dotnet_samples:
+        missing.append("parallel sample coverage")
     if missing:
         raise SystemExit("missing: " + ", ".join(missing))
     return 0

@@ -24,7 +24,8 @@ description: "为 ASP.NET Core/.NET 后端设计、实现和审查多线程、�
    - CPU 密集且迭代相互独立：`Parallel.For`、`Parallel.ForEach` 或 PLINQ；用 `ParallelOptions`/`WithDegreeOfParallelism` 明确预算。
    - 异步委托批量处理：优先 `Parallel.ForEachAsync`，把传入的 token 传到每个 I/O 调用。
    - 多生产者/消费者和背压：优先有界 `Channel<T>`；需要阻塞式同步集合时才用 `BlockingCollection<T>`。
-   - 原子计数/交换使用 `Interlocked`；复合不变量用短临界区 `lock`/`Monitor`；异步等待资源用 `SemaphoreSlim`，不要在 `lock` 内 `await`。
+   - 原子计数/交换使用 `Interlocked`；复合不变量用短临界区 `lock`/`Monitor`；异步等待资源用 `SemaphoreSlim`，不要在 `lock` 内 `await`。读多写少且临界区同步短时可评估 `ReaderWriterLockSlim`，升级读锁到写锁必须使用 `EnterUpgradeableReadLock` 并在 `finally` 退出；不要把它用于异步等待。
+   - `SpinLock` 只适用于极短、无阻塞的同步临界区，并始终用 `lockTaken` + `finally` 释放；不用于 I/O、`await`、长计算或不确定竞争。`Barrier` 用于固定参与者的阶段同步，`CountdownEvent` 用于一次性等待计数归零；参与者退出、重复 Signal 或取消时要有明确处理。
    - 跨进程单实例才考虑命名 `Mutex`；普通请求内限流不要用它。
 5. 实现资源控制：为每个外部依赖定义并发预算，避免把多个并行循环各自设置上限后造成总并发失控。优先使用共享 `SemaphoreSlim`、单一 `ParallelOptions` 或独立队列，并说明预算来源。
 6. 沿调用链传播 `CancellationToken`。使用关联 CTS 合并请求取消和业务超时，释放 CTS；CPU 循环定期检查 token。取消不等于回滚，写操作要说明提交前后行为。
@@ -32,6 +33,7 @@ description: "为 ASP.NET Core/.NET 后端设计、实现和审查多线程、�
 8. 对共享状态选择线程安全集合或消息传递。使用 `ConcurrentDictionary` 时优先 `TryGetValue`、`TryAdd`、`TryUpdate`、`GetOrAdd`、`AddOrUpdate`，不要用 `ContainsKey` 后再索引器读写制造检查与使用竞态。值工厂可能在锁外执行且在竞争下执行多次，必须无副作用、幂等且不能假设只创建一次；需要只初始化一次时使用惰性值或显式协调。`TryUpdate` 适合带旧值条件的原子替换，跨多个键的不变量仍需锁、事务或消息串行化；枚举期间允许并发修改，不能据此承诺快照或顺序。
 9. ASP.NET Core 中，短任务在请求范围内完成；持续工作使用注册为 Hosted Service 的 `BackgroundService`，使用独立 scope 访问 scoped 依赖，在 `StopAsync` 中停止生产、完成 writer、等待消费者并记录未处理项。不要把请求 scoped 服务捕获到后台任务。
 10. 验证编译和边界：正常完成、取消/超时、单项失败、多项失败、达到并发上限、队列完成、宿主停止、重复启动以及共享状态一致性。说明无法运行的检查和仍未证实的假设。
+11. 并行循环需要提前停止时区分 `state.Stop()`（不再启动新的迭代）和 `state.Break()`（不再启动更大索引的迭代），检查 `ParallelLoopResult.IsCompleted` 与 `LowestBreakIteration`；异常、取消和已启动迭代的副作用必须单独处理。使用线程局部累加和 `localFinally` 汇总，避免在每次迭代争用共享锁；大数据集才考虑 `Partitioner`，用基准证明分区收益。
 
 ## 代码约束
 
@@ -42,6 +44,9 @@ description: "为 ASP.NET Core/.NET 后端设计、实现和审查多线程、�
 - 有界 Channel 使用 `WriteAsync`/`WaitToWriteAsync` 传递取消；生产者完成 writer，消费者用 `ReadAllAsync(token)` 退出。不要依赖 `Reader.Count` 判断完成，也不要让多个请求共享一个会被单次请求 `Complete` 的全局队列。
 - `ValueTask` 只在同步完成比例高且调用约束明确时使用；不要重复 await 或把它长期保存。
 - 不为“线程 ID 变化”推断并行正确性；以任务状态、结果、资源使用和时序证据判断。
+- 业务库、服务层和 ASP.NET Core 入口不要使用 `async void`；除框架事件处理器外统一返回 `Task`/`Task<T>`，这样异常和取消能被调用方等待。库代码只有在不依赖上下文时使用 `ConfigureAwait(false)`；ASP.NET Core 通常没有 UI SynchronizationContext，不能把它当作修复共享状态或死锁的工具。
+- 使用 `IProgress<T>` 报告进度时定义进度单位、节流和取消语义；不要在高频循环中无界日志或把进度回调当作事务提交。
+- 避免在请求线程或异步服务中调用 `.Result`、`.Wait()`、`Task.WaitAll`；它们阻塞线程并可能造成线程池饥饿。无法避免的同步边界要隔离、限时并说明死锁风险。
 
 ## 输出要求
 
@@ -56,5 +61,6 @@ description: "为 ASP.NET Core/.NET 后端设计、实现和审查多线程、�
 ## 参考资料
 
 - 读取 [并发模式与教学示例的生产化边界](references/parallel-patterns.md) 对照 TPL、PLINQ、Channel 和并发集合。
+- 读取 [Parallel-Dotnet 示例提炼](references/dotnet-parallel-samples.md) 对照并行循环控制、线程局部归约、分区、PLINQ、协调原语和异步边界。
 - 读取 [ASP.NET Core 后端检查清单](references/aspnet-backend-checklist.md) 处理请求取消、Hosted Service、scoped 依赖和关闭。
 - 用户提供的课程源码是概念样例；示例中的固定延迟、控制台日志、裸 `catch`、无限消费循环、全局队列和 UI `Timer` 不能直接当作后端生产模板。
