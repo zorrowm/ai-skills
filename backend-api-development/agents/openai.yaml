@@ -1,4 +1,4 @@
 interface:
   display_name: "后端 API 开发规范"
-  short_description: "基于 .NET 后端模板，规范中文说明、请求取消、超时与任务生命周期"
-  default_prompt: "使用 $backend-api-development 开发或修改后端 API，补全接口、服务和关键算法的中文 XML 说明，按实际依赖落实 CancellationToken 传播、超时与后台任务边界；Hprose 参数说明可合并为逗号分隔字符串或逐项传入，也可仅覆盖必填参数。"
+  short_description: "按 NET10 组织后端，Configs 配置、SqlSugar/SQLite、最小启动扩展及中文说明"
+  default_prompt: "使用 $backend-api-development 开发或修改后端 API：沿用 NET10 模板目录职责和使用方式，配置值优先放 Configs，数据库必须通过 SqlSugar 访问，默认优先 SQLite 并保留独立空库模板，Program.cs 仅作必要的扩展式修改；补全接口、服务和关键算法的中文 XML，按实际依赖落实取消、超时及后台任务边界，沿用 Hprose 参数说明约定。"

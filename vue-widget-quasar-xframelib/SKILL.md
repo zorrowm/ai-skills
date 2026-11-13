@@ -9,15 +9,25 @@ Use this skill to modify or review this project without losing the thread of its
 
 When in doubt, classify the change first: Page, Widget, Modal, route, setting, store, or layout shell. That usually tells you the right file and the right cleanup path.
 
+## Template Contract
+
+For every frontend change, read [Template Architecture Contract](references/template-architecture.md) first. Organize code by the actual src structure and responsibilities of `D:/个人/ZorrowmGithub/vue-widget-quasar-clivite-template前端开发模板`.
+
+- Keep business Widgets cohesive and independent; use events, existing `Global` variables, and Pinia Stores for communication/data sharing across Widgets.
+- First inspect and directly call methods already exported by `src/api/*.ts`; do not add a pass-through service/repository/composable layer.
+- Extend the complete `public/SysConfig.js` for external runtime configuration, retaining existing items and initialization behavior.
+- Reuse `public/css/**` and root `index.html` from the template unchanged. Put new business styles in `src/css` or scoped Widget styles.
+
+The reference defines every src directory, communication ownership, and the read-only contract check. These requirements also apply when starting a new project from the template.
+
 ## First Steps
 
 1. Read the repository `AGENTS.md` and respect any local delegation, download mirror, or CodeGraph rules.
-2. If `.codegraph/` exists at the repo root, use CodeGraph before `rg`/file reads for code-location questions. If it does not exist, skip CodeGraph.
+2. If `.codegraph/` exists at the repo root, use CodeGraph before `rg`/file reads for code-location questions. If absent, skip it; if unavailable, report the limitation and use read-only source inspection without rebuilding the index automatically.
 3. Inspect the current implementation before editing. Prefer existing project patterns over generic Vue or Quasar examples.
 4. Check `git status --short` before edits and do not revert unrelated user changes.
 5. Keep all edited `*.md`, `*.vue`, `*.ts`, `*.js`, `*.json`, `*.scss`, and config text files encoded as UTF-8. In Windows PowerShell, read Chinese source notes with `Get-Content -Encoding UTF8` and write generated text with an explicit UTF-8 encoding.
 6. On Windows PowerShell, prefer `pnpm.cmd` over `pnpm` when running scripts.
-7. If `.codegraph/` exists at the repo root, use it before `rg` or file reads for code-location questions; otherwise skip it and read files directly.
 
 ## Project Shape
 
@@ -31,26 +41,9 @@ Core stack:
 - Use `Global.Message` for user-facing feedback and `Global.Logger()` for diagnostics instead of leaving permanent `console.log`.
 - GIS surface includes Cesium/xgis-cesium, OpenLayers/xgis-ol, and MapLibre.
 
-Important directories:
+Use the complete [src responsibility map](references/template-architecture.md#src-responsibility-map) for file placement, including `actions`, `models`, `netAPI`, and `workers-default`. Preserve the existing flat settings aggregators and layout-specific route modules.
 
-- `src/layouts/**`: route-level layout shells. Layouts mount `LayoutContainer` and receive `containerLoaded`.
-- `src/pages/**`: route pages. Pages often orchestrate which Widgets should load for the current route.
-- `src/widgets/**`: Widget micro-frontend units. Use these for reusable business features, GIS controls, map containers, and floating panels.
-- `src/settings/widgetSetting/*.ts`: Widget registration arrays. Aggregated by `src/settings/widgetSetting/index.ts` via `import.meta.glob("./*.ts")`.
-- `src/settings/widgetMenuSetting/*.ts`: Widget menu definitions. Aggregated by `src/settings/widgetMenuSetting/index.ts`.
-- `src/settings/modalSetting/*.ts`: Modal component registration. Aggregated by `src/settings/modalSetting/index.ts`.
-- `src/settings/functionSetting.ts`: role/function permission points when a feature needs access control.
-- `src/settings/projectSetting.ts`: product/system metadata used by registration/help flows.
-- `src/router/<layout>/modules/*.ts`: modular child routes for a layout. Most `modules/index.ts` files aggregate siblings with `recursiveRoutes(import.meta.glob("./*.ts"))`.
-- `src/permission/index.ts`: filters routes, Widget menus, and Widget config by function/role settings; also writes `Global.RightWidgetConfigMap`.
-- `src/events/modules/*.ts`: string event constants grouped by domain.
-- `src/stores/modules/*.ts`: Pinia modules, re-exported from `src/stores/index.ts`.
-- `src/workers/*.service.ts`: async worker-service entry files that may be compiled into WebWorker output by the Vite worker plugin.
-- `src/api/*.ts`: generated backend HTTP API clients. Generate/download them through the WebAPI workflow below and import their exported methods in business code; regenerate when the Swagger contract changes.
-- `src/service/**`: generated RPC/service code. Preserve its existing generation flow; the Swagger HTTP API workflow does not replace it.
-- `public/SysConfig.js`: runtime global config. Treat as environment/sensitive config and change only with clear intent.
-- `public/MenuRoutes.json`: generated menu/route metadata. Update it only when the registration flow or helper output actually needs to change.
-- `public/assets/**`, `.quasar/**`, `dist/**`, `node_modules/**`: generated or vendor output. Do not use as business edit targets.
+`public/MenuRoutes.json` is generated registration metadata; update only through the relevant workflow. `public/assets/**`, `.quasar/**`, `dist/**`, and `node_modules/**` are generated/vendor output, not business edit targets.
 
 ## Decision Rules
 
@@ -62,15 +55,16 @@ Choose the edit surface by responsibility:
 - Modal component: add/register in `src/settings/modalSetting/*.ts`; open it through the `ModalContainerWidget` event flow rather than direct component ownership.
 - Permission-gated feature: update `src/settings/functionSetting.ts` and any related route/menu metadata.
 - Product metadata or registration/help output: inspect `projectSetting.ts`, the route/menu/widget settings, and any `MenuRoutes.json` generation behavior before changing generated metadata.
-- Cross-Widget transient notification: use the event bus through `@/events`.
-- Shared durable state: use a Pinia store under `src/stores/modules/**`.
-- Backend HTTP integration: generate or refresh the TypeScript client under `src/api` and call its exported methods from the Page, Widget, or store. Follow [Backend API Integration](#backend-api-integration).
+- Cross-Widget notification/command: use `@/events`; shared application instances/config: use existing `Global` variables; reactive/durable business data: use `src/stores/modules/**`. Follow the ownership and cleanup contracts in the architecture reference.
+- Backend HTTP integration: inspect existing `src/api/*.ts` exports first and call them directly from the Page, Widget, or business store. Generate/refresh only for a missing or changed endpoint. Follow [Backend API Integration](#backend-api-integration).
 - GIS map instance, basemap, layer, entity, or renderer container: prefer Widget form and pay extra attention to initialization order and cleanup.
 - Shared app shell or layout chrome: confirm whether the change belongs in a layout, `QLayoutMainContainer`, or a reusable Widget before editing page content.
 
 ## Backend API Integration
 
-Use the [WebAPI generator](https://zorrowm.github.io/service/#/webapi) to generate backend HTTP clients from a Swagger JSON URL, a selected/dropped `swagger.json` file, or pasted JSON content. Choose **New mode, return res** (`新方式，返回 res`), then download the API `.ts` file into the frontend project's `src/api` directory.
+First inspect the existing `src/api/*.ts` methods, signatures, service URL, and return contract. Reuse them directly without an extra pass-through layer; do not regenerate a working client merely to consume it. Keep meaningful business state/behavior in callers.
+
+For a missing endpoint or changed backend contract, use the [WebAPI generator](https://zorrowm.github.io/service/#/webapi) with a Swagger JSON URL, selected/dropped `swagger.json`, or pasted JSON. Choose **New mode, return res** (`新方式，返回 res`) for newly generated clients and download into `src/api`. Existing clients may use another mode; honor their actual contract unless a migration is requested.
 
 Read [Backend API Generation and Calls](references/backend-api-generation.md) when generating, refreshing, or consuming a client. It covers the three input methods, the runtime service URL expression, the generated `{ response, data }` return contract, and verification. Keep business behavior in callers and preserve the generated client's shared xframelib request helpers.
 
@@ -81,6 +75,7 @@ Treat Widget as the main reuse and runtime composition unit, not just a Vue comp
 Core rules:
 
 - Prefer Widget form for reusable business units, GIS engines/tools, floating panels, menus, modal containers, and feature modules that must be dynamically loaded or unloaded.
+- Keep private components, logic, types, and styles within the owning business Widget directory. Different business Widgets communicate through events, Global variables, or Stores; do not import each other's private implementation or read/write each other's component business state.
 - Keep the full chain consistent: Widget component under `src/widgets/**`, Widget config under `src/settings/widgetSetting/*.ts`, optional trigger menu under `src/settings/widgetMenuSetting/*.ts`, optional permission point under `src/settings/functionSetting.ts`, and optional metadata/regeneration through `/help/register` or `public/MenuRoutes.json`.
 - Use native dynamic imports in Widget config; do not eagerly import heavy Widget components in settings files.
 - Model dependencies with `afterid` or explicit page/layout orchestration. Do not use timers to guess that a parent Widget, map container, or proxy Widget has loaded.
@@ -370,12 +365,12 @@ When a route, Widget, or Widget menu should be controlled by permissions:
 
 - `@quasar/app-vite` drives scripts and build modes; inspect the current `package.json` and `quasar.config.ts` before changing CLI, Vite plugins, aliases, or build targets.
 - New project forks should update `package.json` `name` and `version` together when they are used as the system's unique product identity.
-- User-defined environment variables should use the `VITE_` prefix and uppercase names; do not assume runtime `SysConfig.js` values and build-time `.env` values are interchangeable.
+- External runtime configuration belongs in the complete `public/SysConfig.js`, extended without removing existing items. Build-time environment variables use `VITE_` and uppercase names; `.env` does not replace SysConfig.
 - Keep path aliases centralized in `tsconfig.json` and enabled through the project's Vite/Quasar config pattern. If import warnings appear, check `tsconfig.json` `include`, such as `src/**/*`.
 - For subdirectory deployment, preserve `publicPath: "./"` and relative asset references unless the deployment target is intentionally changing.
 - For Cesium and other GIS vendor assets, do not delete required public assets such as Cesium `Assets`; when upgrading Cesium, align package versions with `public/Cesium` resources.
 - For top-level-await dependency errors, inspect `quasar.config.ts` `viteConf.esbuild.supported` and related target settings before patching libraries.
-- Worker-service files belong under `src/workers/*.service.ts`; prefer the existing worker-service plugin pattern over ad hoc workerpool code when external imports are needed inside workers.
+- Worker-service files belong under `src/workers-default/*.service.ts`, with thread entries in `src/workers-default/workers/`. Follow its existing service registration/thread-group implementation; do not invent a new top-level workers directory or assume an old worker-service plugin is present.
 
 ## Build and Verification
 
@@ -405,14 +400,15 @@ Verification guidance:
 
 ## Do Not Hand Edit
 
-Generating or refreshing `src/api/*.ts` through the documented WebAPI workflow is an expected part of backend integration. Treat these files as generated output and put custom business behavior in callers.
+Use existing `src/api/*.ts` methods directly; generate/refresh only for contract changes or missing endpoints. Treat these files as generated output and keep business behavior in callers.
+
+For runtime configuration additions, extend `public/SysConfig.js` in place while retaining all existing items and startup behavior. `public/css/**` and root `index.html` are protected template files: reuse them unchanged, including formatting and resource references.
 
 Avoid modifying these unless the user explicitly asks and the intent is clear:
 
 - `src/api/**` by hand; regenerate from the Swagger source for contract changes
 - `src/service/**`
 - `public/assets/**`
-- `public/SysConfig.js` without confirming runtime config impact
 - `.quasar/**`
 - `dist/**`
 - `node_modules/**`
@@ -422,13 +418,15 @@ Avoid modifying these unless the user explicitly asks and the intent is clear:
 
 Before finishing a feature or fix:
 
-- The file location matches the responsibility: Page, Widget, component, Store, setting, or route.
+- File placement matches the complete template src responsibility map; no unexplained parallel top-level architecture was introduced.
 - Text files remain UTF-8 encoded; Chinese labels and docs render correctly after edits.
 - Widget registration exists in `src/settings/widgetSetting/*.ts` with the right `layoutID`, `id`, `container`, `component`, and `preload`.
 - Menu, modal, and function permission settings are updated when needed.
 - Widget menu `path` values, `afterid`, page load/unload calls, generated metadata, and permission configs reference the same stable Widget ids.
 - Route modules are registered under the correct layout and use dynamic imports.
-- Backend HTTP calls import the generated `src/api` methods, use the intended service URL, and handle the selected generator mode's response contract.
+- Backend HTTP calls directly import existing `src/api` methods, add no pass-through layer, and handle the actual client return contract and configured service URL.
+- Business Widgets are cohesive and communicate through explicit event, Global, or Store contracts; shared-resource ownership and independent load/unload are safe.
+- SysConfig is extended without deleting existing items; public/css and index.html match the template unchanged. Run the reference's read-only checker when the template and dependencies are available, then review runtime configuration behavior manually.
 - Full-screen Page/Widget shells preserve GIS pointer-event pass-through when applicable.
 - Event listeners, timers, map resources, chart/editor instances, workers, and child Widgets are cleaned up.
 - No generated/vendor/runtime-sensitive files were changed casually.

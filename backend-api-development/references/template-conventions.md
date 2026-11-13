@@ -1,6 +1,8 @@
 # 模板事实与适配边界
 
-本 Skill 提取自 `BackAPIServiceTemplate/NET10`。以下是提取时核对的事实；迁移到其他项目或升级依赖后，应以目标源码和实际运行配置为准。
+本 Skill 提取自 `D:/个人/ZorrowmGithub/BackAPIServiceTemplate后端服务模板/NET10`。以下是提取时核对的事实；迁移到其他项目或升级依赖后，应以目标源码和实际运行配置为准。
+
+新增或修改后端代码时，必须配合 [目录、配置、数据库与启动边界](project-structure-and-storage.md) 使用。该文件说明目录职责和新增约束；以下区分模板现状与交付要求，不把现有 database.db 当作空库。
 
 ## 事实来源
 
@@ -10,6 +12,10 @@
 | `Controllers/StudentController.cs` 等 | `[ApiController]`、`api/[controller]/[Action]` 路由、构造注入 Service；接口主要直接返回业务类型 | 保持既有路由和响应契约；核对实际 Action 名称，框架可能移除 `Async` 后缀 |
 | `Services/StudentService.cs` | `[Service]`、`[Hprose]`、方法内创建 scope 并取得 `ISqlSugarClient` | 保留服务生命周期；XML 覆盖全部参数，Hprose 可按需只说明必填参数 |
 | `Program.cs` | `AddHproseOptions`、`AddHproseServices(assembly, "Services")`、`UseHproseMiddleware`；直接调用 `AddSwaggerGen()` | 确认真实注册链，不能只根据扩展文件存在推断它已启用 |
+| `Configs/` 与 `Configurations/` | 前者包含 JSON 配置；后者主要为强类型配置类 | 新增可调值优先放 Configs，保留类型和绑定契约，核对实际加载与覆盖顺序 |
+| `Configs/sqlsugar.json` | `SqlSugarOptions.SingleDB.DBType` 为 2，连接串指向 `d:/database.db` | SQLite 为默认优先选项，路径按目标部署解析，不复制机器专属路径 |
+| `Program.cs` 的数据库注册 | 使用 `AddSqlSugarClient()` | 数据库访问必须走 SqlSugar，复用既有注册和生命周期，Program.cs 仅必要扩展 |
+| 项目根目录 `database.db` | 已有二进制数据库；存在本身不能证明为空 | 保留独立空模板，使用本技能 assets/database.empty.db；已有运行库不覆盖 |
 | `GlobalUsings.cs` | 全局引入 `BackAPIService.Utils`、`Models`、`SqlSugar` 和 Hprose 命名空间 | 当前 Service 的 `PageList<T>` 解析为 Utils 版本 |
 | `Configs/hprose.json` | HTTP 路由 `/hprose`，WebSocket 路由 `/wshprose` | 路由是可配置事实，不硬编码为所有项目必须使用的地址 |
 | `Utils/PageList.cs` | 使用 `TotalCount`、`TotalPages`、`Datas`；`pageIndex == 0` 或 `pageSize == 0` 时不分页，否则按从 1 开始的页码计算偏移 | 存量接口的零值语义需写清楚；不要擅自改成从 0 开始的分页 |
