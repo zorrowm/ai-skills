@@ -1,4 +1,4 @@
 interface:
   display_name: "后端 API 开发规范"
   short_description: "按 NET10 组织后端，Configs 配置、SqlSugar/SQLite、最小启动扩展及中文说明"
-  default_prompt: "使用 $backend-api-development 开发或修改后端 API：沿用 NET10 模板目录职责和使用方式，配置值优先放 Configs，数据库必须通过 SqlSugar 访问，默认优先 SQLite 并保留独立空库模板，Program.cs 仅作必要的扩展式修改；补全接口、服务和关键算法的中文 XML，按实际依赖落实取消、超时及后台任务边界，沿用 Hprose 参数说明约定。"
+  default_prompt: "使用 $backend-api-development 开发或修改后端 API：沿用 NET10 模板目录职责和使用方式，配置值优先放 Configs，数据库必须通过 SqlSugar 访问，默认优先 SQLite 并保留独立空库模板，Program.cs 仅作必要的扩展式修改；补全接口、服务和关键算法的中文 XML，按实际依赖落实取消、超时及后台任务边界，沿用 Hprose 参数说明约定；关键环节必须使用 SystemLogger.getLogger().Info/Error 等方法记录日志，确保结果准确、异常可定位且敏感信息脱敏。"

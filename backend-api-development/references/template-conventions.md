@@ -88,3 +88,7 @@ ServiceAttribute(string serviceDescription, string prefix)
 - XML 已生成，但启动处直接调用默认 `AddSwaggerGen()`；需另行核对中文说明是否实际进入 Swagger。
 
 提取 Skill 本身不修复这些代码。后续按用户指定范围开发或补说明时，再处理对应缺口及其兼容性。
+
+## 2026-11-27 日志事实补充
+
+`GlobalUsings.cs` 已全局引用 `XFrameBack.Log`；`StudentController` 有 `SystemLogger.getLogger().Info(string)` 调用，`GlobalExceptionFilter` 有 `.Error(string)` 调用，当前 Program.cs 在 AddControllers 中注册该过滤器。此前关于过滤器需核对注册的要求仍适用于迁移项目；不能把 MVC 注册等同于覆盖 Hprose/后台任务。学生查询旁的测试异常不作为业务范式。关键环节的交付要求和输出验证见 [SystemLogger 日志规范](logging.md)。
